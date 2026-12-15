@@ -811,11 +811,17 @@ tr.hidden {
 .scene-dialogue .scene-icone { display: block; width: 72px; height: 72px; margin: 24px auto 8px; border-radius: 16px; }
 .scene-dialogue .scene-nom { display: block; font-weight: bold; }
 #scene-installation .scene-prioritaire { margin-top: 48px; }
-#scene-confirmer-installation, #scene-partager { margin-top: 24px; }
+#scene-confirmer-installation, #scene-guide-apres-installation, #scene-partager { margin-top: 24px; }
 #scene-installation .scene-avantage { text-align: center; }
 #scene-installation .scene-lien { box-sizing: border-box; width: 100%; padding: 12px 8px; margin-top: 12px; font-size: 16px; }
 #scene-installation .scene-lien[hidden], #scene-installation p[hidden] { display: none; }
 .scene-dialogue p { margin: 16px 0 0; font-size: 16px; text-align: left; }
+#scene-installation [hidden] { display: none !important; }
+.scene-guide-liste { list-style: none; padding: 0; margin: 0; text-align: left; }
+.scene-guide-liste li { display: grid; grid-template-columns: 48px minmax(0,1fr); align-items: center; gap: 12px; min-height: 48px; padding: 9px 0; border-bottom: 1px solid #ddd; font: bold 18px/1.3 Arial,sans-serif; }
+.scene-guide-liste svg { width: 36px; height: 36px; justify-self: center; color: #333; }
+#scene-installation #scene-guide-compris { min-height: 64px; margin-top: 24px; }
+@media (max-height: 520px) { .scene-guide-liste li { min-height: 40px; padding: 4px 0; } }
 @media (max-height: 520px) { .scene-dialogue { padding: 12px; } .scene-dialogue h2 { margin-bottom: 12px; } .scene-dialogue .scene-icone { width: 48px; height: 48px; margin-top: 16px; } }
 
 </style>
@@ -25913,6 +25919,7 @@ tr.hidden {
 </dialog>
 <dialog id="scene-installation" class="scene-dialogue" aria-labelledby="scene-titre-installation">
   <h2 id="scene-titre-installation">Gardez Scène ouverte à portée de main</h2>
+  <div id="scene-invitation-contenu">
   <button type="button" class="scene-secondaire" id="scene-sans-ajouter">Quitter sans ajouter</button>
   <img class="scene-icone" src="/scene-ouverte-192.svg" alt="">
   <span class="scene-nom">Scène ouverte</span>
@@ -25922,7 +25929,29 @@ tr.hidden {
   <input id="scene-lien-partage" class="scene-lien" type="text" readonly aria-label="Adresse permanente de Scène ouverte à copier" value="https://scene-ouverte.netlify.app/" hidden>
   <p id="scene-aide-installation" aria-live="polite" hidden></p>
   <button type="button" class="scene-secondaire" id="scene-confirmer-installation" hidden>Raccourci vérifié : quitter</button>
+  <button type="button" class="scene-secondaire" id="scene-guide-apres-installation" hidden>Voir le guide</button>
   <button type="button" class="scene-prioritaire" id="scene-ajouter">Ajouter à mon écran d'accueil</button>
+  </div>
+  <div id="scene-guide-installation" hidden>
+    <ol id="scene-guide-android" class="scene-guide-liste" hidden>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g fill="currentColor" stroke="none"><circle cx="16" cy="7" r="2.3"/><circle cx="16" cy="16" r="2.3"/><circle cx="16" cy="25" r="2.3"/></g></svg><span>Appuyer</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 28V4m-6 6 6-6 6 6m-12 12 6 6 6-6"/></svg><span>Faire défiler</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5H5v22h22v-8M20 3v14m-5-5 5 5 5-5M11 22h10"/></svg><span>Installer et créer un raccourci</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="24" height="24" rx="6" fill="#d50057" stroke="none"/><path d="M13 20V10l9-2v10M13 11l9-2" stroke="white"/><ellipse cx="10" cy="20" rx="3" ry="2" fill="white" stroke="white"/><ellipse cx="19" cy="18" rx="3" ry="2" fill="white" stroke="white"/><circle cx="25" cy="25" r="7" fill="white" stroke="none"/><path d="M25 25L25 19a6 6 0 0 1 5.2 3z" fill="#e94235" stroke="none"/><path d="M25 25l5.2-3a6 6 0 0 1-5.2 9z" fill="#fbbc05" stroke="none"/><path d="M25 25v6a6 6 0 0 1 0-12z" fill="#34a853" stroke="none"/><circle cx="25" cy="25" r="2.8" fill="#4285f4" stroke="white" stroke-width=".6"/></svg><span>Créer un raccourci</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5v22M5 16h22"/></svg><span>Ajouter</span></li>
+    </ol>
+    <ol id="scene-guide-ios" class="scene-guide-liste" hidden>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19V3m-6 6 6-6 6 6M10 12H5v16h22V12h-5"/></svg><span>Partager (Safari)</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5v22M5 16h22"/></svg><span>Sur l’écran d’accueil</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5v22M5 16h22"/></svg><span>Ajouter</span></li>
+    </ol>
+    <ol id="scene-guide-autre" class="scene-guide-liste" hidden>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g fill="currentColor" stroke="none"><circle cx="16" cy="7" r="2.3"/><circle cx="16" cy="16" r="2.3"/><circle cx="16" cy="25" r="2.3"/></g></svg><span>Menu du navigateur</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5H5v22h22v-8M20 3v14m-5-5 5 5 5-5M11 22h10"/></svg><span>Installer ou créer un raccourci</span></li>
+      <li><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z"/></svg><span>Ou ajouter aux favoris</span></li>
+    </ol>
+    <button type="button" class="scene-prioritaire" id="scene-guide-compris">J’ai compris</button>
+  </div>
 </dialog>
 
 
@@ -26615,6 +26644,14 @@ function retourAccueil() {
   const ajouter = document.getElementById('scene-ajouter');
   const sansAjouter = document.getElementById('scene-sans-ajouter');
   const aide = document.getElementById('scene-aide-installation');
+  const contenuInvitation = document.getElementById('scene-invitation-contenu');
+  const guide = document.getElementById('scene-guide-installation');
+  const guideAndroid = document.getElementById('scene-guide-android');
+  const guideIos = document.getElementById('scene-guide-ios');
+  const guideAutre = document.getElementById('scene-guide-autre');
+  const guideApresInstallation = document.getElementById('scene-guide-apres-installation');
+  const guideCompris = document.getElementById('scene-guide-compris');
+  const titreInstallation = document.getElementById('scene-titre-installation');
   const confirmerInstallation = document.getElementById('scene-confirmer-installation');
   const partager = document.getElementById('scene-partager');
   const etatPartage = document.getElementById('scene-etat-partage');
@@ -26634,9 +26671,10 @@ function retourAccueil() {
     e.preventDefault(); promptInstallation = e;
   });
   function afficherVerification() {
-    aide.textContent = 'Vérifiez que Scène ouverte figure sur votre écran d’accueil. Si l’icône est absente, utilisez le menu ⋮ de Chrome (en haut ou en bas) → Installer et créer un raccourci → Créer un raccourci → Ajouter. Sur iPhone, utilisez Partager → Sur l’écran d’accueil dans Safari.';
+    aide.textContent = 'Vérifiez l’icône Scène ouverte sur votre écran d’accueil.';
     aide.hidden = false;
     confirmerInstallation.hidden = false;
+    guideApresInstallation.hidden = false;
   }
   window.addEventListener('appinstalled', function() {
     promptInstallation = null;
@@ -26771,8 +26809,10 @@ function retourAccueil() {
     // En mode autonome, l’utilisateur dispose déjà d’un accès installé.
     if (autonome()) { partir(); return; }
     if (sortie.open) sortie.close();
+    guide.hidden = true; contenuInvitation.hidden = false;
+    titreInstallation.textContent = 'Gardez Scène ouverte à portée de main';
     aide.hidden = true; ajouter.disabled = false;
-    confirmerInstallation.hidden = true;
+    confirmerInstallation.hidden = true; guideApresInstallation.hidden = true;
     etatPartage.hidden = true; lienPartage.hidden = true;
     if (!invitation.open) invitation.showModal();
     ajouter.focus({preventScroll:true});
@@ -26803,11 +26843,18 @@ function retourAccueil() {
   function aideManuelle() {
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const android = /Android/i.test(navigator.userAgent);
-    aide.textContent = ios ? 'Ouvrez Scène ouverte dans Safari, touchez Partager, puis Sur l’écran d’accueil et Ajouter.' : android ? 'Dans Chrome, ouvrez le menu ⋮ (en haut ou en bas), puis Installer et créer un raccourci → Créer un raccourci → Ajouter. Si vous êtes dans une autre application, ouvrez d’abord la page dans Chrome. Vérifiez ensuite l’icône sur votre écran d’accueil.' : 'Dans le menu de votre navigateur, cherchez Installer, Créer un raccourci ou Ajouter aux favoris. Vous pouvez aussi partager ou copier le lien.';
-    aide.hidden = false;
-    confirmerInstallation.hidden = false;
-    aide.scrollIntoView({block:'nearest'});
+    contenuInvitation.hidden = true;
+    guideAndroid.hidden = !android || ios;
+    guideIos.hidden = !ios;
+    guideAutre.hidden = android || ios;
+    titreInstallation.textContent = android && !ios ? 'Dans Chrome' : ios ? 'Dans Safari' : 'Dans votre navigateur';
+    guide.hidden = false;
+    invitation.scrollTop = 0;
+    guideCompris.focus({preventScroll:true});
   }
+  // Le guide doit se fermer sans quitter le site : le menu Chrome reste accessible.
+  guideCompris.addEventListener('click', continuer);
+  guideApresInstallation.addEventListener('click', aideManuelle);
   ajouter.addEventListener('click', async function() {
     if (installationEnCours) return;
     if (promptInstallation) {
