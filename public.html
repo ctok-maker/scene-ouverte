@@ -169,6 +169,59 @@ body {
 
 
 
+/* Partage : QR code et accès directs Mail / SMS dans le bandeau rose. */
+.scene-partage-bandeau {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.scene-partage-titre {
+  color: #a9134a;
+  font-size: 1.05em;
+  font-weight: bold;
+  text-align: center;
+}
+.scene-partage-actions {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 32px;
+}
+.scene-partage-actions .scene-partage-lien {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 6px 6px;
+  color: #a9134a;
+  font-size: 1em;
+  font-weight: bold;
+  text-decoration: none;
+  border-radius: 12px;
+  touch-action: manipulation;
+}
+.scene-partage-rond {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #d01758;
+  color: #ffffff;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.16);
+}
+.scene-partage-rond svg { width: 30px; height: 30px; }
+.scene-partage-actions .scene-partage-lien:focus-visible {
+  outline: 3px solid #003b73;
+  outline-offset: 3px;
+}
+.scene-partage-lien:hover .scene-partage-rond,
+.scene-partage-lien:active .scene-partage-rond { background: #a9134a; }
+
 .qr-container {
 
   display: flex;
@@ -405,7 +458,9 @@ body {
 
 
 
-#searchWrapper::before {
+#scene-search-line { position: relative; }
+
+#scene-search-line::before {
 
   content: "🔍";
 
@@ -790,6 +845,29 @@ tr.hidden {
 
 
 
+
+/* Index alphabétique : boutons tactiles et liste indépendante du texte recherché. */
+#scene-ouvrir-artistes { display:block; box-sizing:border-box; width:calc(100% - 16px); margin:4px 8px; min-height:48px; padding:8px; border:2px solid #c2185b; border-radius:12px; color:#a50e4d; background:white; font:bold 18px/1.2 Arial,sans-serif; cursor:pointer; touch-action:manipulation; }
+#scene-artistes { box-sizing:border-box; width:min(96vw,540px); max-width:96vw; max-height:94vh; max-height:94dvh; padding:14px; border:0; border-radius:16px; color:#333; background:white; box-shadow:0 6px 30px #0005; overflow:auto; }
+#scene-artistes[open] { display:flex; flex-direction:column; }
+#scene-artistes::backdrop { background:#0009; }
+.scene-artistes-entete { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.scene-artistes-entete h2 { margin:0; font-size:24px; color:#a50e4d; }
+#scene-artistes button { touch-action:manipulation; cursor:pointer; font:inherit; }
+#scene-fermer-artistes { min-width:48px; min-height:48px; border:1px solid #888; border-radius:10px; background:#fff; color:#333; font-size:24px !important; }
+#scene-alphabet { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px; }
+#scene-alphabet button { min-height:48px; padding:4px 0; border:1px solid #c2185b; border-radius:8px; font:bold 20px/1 Arial,sans-serif; color:#a50e4d; background:#fff0f5; }
+#scene-alphabet button[aria-pressed="true"] { background:#c2185b; color:white; }
+#scene-alphabet button:disabled { border-color:#ddd; background:#eee; color:#777; cursor:default; }
+#scene-alphabet .scene-alphabet-large { grid-column:span 2; font-size:16px; }
+#scene-artistes-resume { margin:10px 0 6px; font-size:14px; color:#555; }
+#scene-artistes-liste { min-height:64px; overflow:auto; overscroll-behavior:contain; border-top:1px solid #ddd; }
+#scene-artistes-liste button { display:flex; align-items:center; gap:10px; width:100%; min-height:54px; text-align:left; padding:10px 8px; background:white; border:0; border-bottom:1px solid #ddd; font:18px/1.25 Arial,sans-serif; color:#003b73; }
+#scene-artistes-liste button span:first-child { flex:1; overflow-wrap:anywhere; }
+#scene-artistes-liste button span:last-child { min-width:28px; text-align:right; color:#555; font-variant-numeric:tabular-nums; }
+#scene-artistes button:focus-visible, #scene-ouvrir-artistes:focus-visible { outline:3px solid #1555a5; outline-offset:2px; }
+@media (max-height:500px) { #scene-alphabet {grid-template-columns:repeat(9,minmax(0,1fr));} #scene-artistes {padding:8px;} }
+
 /* Bouton flottant : glissement tactile sans défilement de la page. */
 #returnBtn { touch-action: none; user-select: none; -webkit-user-select: none; }
 #returnBtn:active { cursor: grabbing; }
@@ -866,6 +944,7 @@ tr.hidden {
 
 
 
+  <div class="scene-partage-bandeau">
   <div class="qr-container">
 
 
@@ -910,7 +989,28 @@ tr.hidden {
 
   </div>
 
-
+  <div class="scene-partage-titre">Partagez avec vos amis</div>
+  <div class="scene-partage-actions" role="group" aria-label="Partager Scène ouverte">
+    <a class="scene-partage-lien" href="mailto:?subject=Sc%C3%A8ne%20ouverte&amp;body=D%C3%A9couvrez%20Sc%C3%A8ne%20ouverte%2C%20le%20r%C3%A9pertoire%20de%20chansons%20de%20Richard%20%3A%0D%0Ahttps%3A%2F%2Fscene-ouverte.netlify.app%2F" aria-label="Partager Scène ouverte par mail">
+      <span class="scene-partage-rond" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+          <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+          <path d="m3 7 9 6 9-6"></path>
+        </svg>
+      </span>
+      <span>Mail</span>
+    </a>
+    <a class="scene-partage-lien" href="sms:?body=D%C3%A9couvrez%20Sc%C3%A8ne%20ouverte%2C%20le%20r%C3%A9pertoire%20de%20chansons%20de%20Richard%20%3A%0Ahttps%3A%2F%2Fscene-ouverte.netlify.app%2F" aria-label="Partager Scène ouverte par SMS">
+      <span class="scene-partage-rond" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+          <path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 9 9 0 0 1-3.8-.9L3 21l1.9-5.7a9 9 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.5 3h.5a8.5 8.5 0 0 1 8 8z"></path>
+          <path d="M8 11h8M8 14h5"></path>
+        </svg>
+      </span>
+      <span>SMS</span>
+    </a>
+  </div>
+  </div>
 
 </div>
 
@@ -987,6 +1087,7 @@ tr.hidden {
 
 
 <div id="searchWrapper">
+  <div id="scene-search-line">
 
 
 
@@ -1022,6 +1123,10 @@ tr.hidden {
 
 
 
+  </div>
+  <button type="button" id="scene-ouvrir-artistes" aria-haspopup="dialog">
+    <span aria-hidden="true">♬</span> Liste des artistes <span aria-hidden="true">▾</span>
+  </button>
 </div>
 
 
@@ -25972,6 +26077,15 @@ tr.hidden {
   ↩ Accueil
 
 </button>
+<dialog id="scene-artistes" aria-labelledby="scene-titre-artistes">
+  <div class="scene-artistes-entete">
+    <h2 id="scene-titre-artistes">Les artistes</h2>
+    <button type="button" id="scene-fermer-artistes" aria-label="Fermer la liste des artistes">✕</button>
+  </div>
+  <div id="scene-alphabet" role="group" aria-label="Lettre de classement"></div>
+  <p id="scene-artistes-resume" aria-live="polite"></p>
+  <div id="scene-artistes-liste" aria-label="Artistes disponibles"></div>
+</dialog>
 <dialog id="scene-sortie" class="scene-dialogue" aria-labelledby="scene-titre-sortie">
   <h2 id="scene-titre-sortie">Quitter Scène ouverte ?</h2>
   <button type="button" class="scene-secondaire" id="scene-quitter">Quitter</button>
@@ -26465,6 +26579,138 @@ function correspondanceSouple(recherche, texteLigne) {
 
 
 
+
+/* Index des artistes. Seuls les rapprochements explicites modifient l'index,
+   jamais les valeurs de la feuille ni les libellés originaux du tableau. */
+const sceneAliasArtistes = new Map();
+[
+  ['Adele','Adèle'],
+  ['Charles Trenet','CharlesTrenet'],
+  ['Graeme Allwright','graeme allwright','Graemme Alwright'],
+  ['Jacques Dutronc','Jacques dutronc'],
+  ['Jeane Manson','Jeane Mason'],
+  ['Jimi Hendrix','jimmy hendrix'],
+  ['Joe Dassin','Joe dassin'],
+  ['Léo Ferré','Léo Férré'],
+  ['Leonard Cohen','Lèonard Cohen'],
+  ['Pierre Perret','Pierre Peret'],
+  ['Serge Reggiani','Serge Regiani'],
+  ['The Rolling Stones','Rolling Stones','The rolling Stones'],
+  ['Jazz','jazz'], ['Trad','trad']
+].forEach(function(variantes) {
+  variantes.forEach(function(nom) { sceneAliasArtistes.set(normaliserTexte(nom), variantes[0]); });
+});
+const sceneAutresArtistes = new Set([
+  'Accordéon','Basque','Chanson de Film','Chansons à boire','Comédie Musicale',
+  'film','Italien','Jazz','Paillarde','Trad'
+].map(normaliserTexte));
+// Noms dont la clé de tri ne correspond pas au dernier mot : groupes,
+// pseudonymes, collaborations et noms composés présents dans le répertoire.
+const sceneTriArtistes = new Map([
+  ['Gérald De Palmas','De Palmas'], ['Maxime Le Forestier','Le Forestier'],
+  ['Linda de Suza','de Suza'], ['Dalida (Italien)','Dalida'], ['Jeannette (Espagnol)','Jeannette'],
+  ['Bruce Springteen (trad)','Springteen'], ['Juanon Lucero (Argentin / Espagnol)','Lucero'],
+  ['Barbara par Pomme','Barbara'], ['Arletty et Michel Simon','Arletty'],
+  ['Etienne Daho et Dani','Daho'], ['Jeff Beck & Beth Hart','Beck'],
+  ['La Bande à Basile','Bande à Basile'], ['La Compagnie Créole','Compagnie Créole'],
+  ['La Zarra','La Zarra'], ['La Petite Culotte','Petite Culotte'], ['La Boum','Boum'],
+  ['La vie est un long fleuve','Vie est un long fleuve'], ['Notre Dame de Paris','Notre Dame de Paris'],
+  ['Lady Gaga','Lady Gaga'], ['Calypso Rose','Calypso Rose'], ['Enzo Enzo','Enzo Enzo'],
+  ['3 cafés gourmands','3 cafés gourmands']
+].map(function(pair){return [normaliserTexte(pair[0]),normaliserTexte(pair[1])];}));
+[
+  'Aston Villa','Au petit bonheur','Beau Dommage','Blues Trottoir','Bonney M',
+  'Compagnie Créole','Cookie Dingler','Creedence Clearwater Revival','Début de soirée',
+  'Deep Purple','Depeche mode','Doobie Brothers','Elmer Foolbeat','Emile et Image',
+  'Il était une fois','Jon and Roy','Lynyrd Skynyrd','Louise Attaque','Matia Bazar',
+  'No Doubt','Noir désir','Orchestral Manoeuvres In The Dark','Pink floyd','Pink Martini',
+  'Ricchi e Poveri','Rita Mitsouko','Simon & Garfunkel','Simon and Garfunkel',
+  'Sir Chloé','Soft Cell','Soldat louis','Status Quo','Stealers Wheel','Stone et Charden',
+  'Thin Lizzy','Tones and I','Zouk Machine','ZZ Top'
+].forEach(function(nom){const cle=normaliserTexte(nom);sceneTriArtistes.set(cle,cle);});
+function nomArtisteIndex(nom) {
+  const brut = String(nom || '').trim();
+  return sceneAliasArtistes.get(normaliserTexte(brut)) || brut;
+}
+function cleArtisteIndex(nom) { return normaliserTexte(nomArtisteIndex(nom)); }
+function classementArtisteIndex(nom) {
+  const cle=cleArtisteIndex(nom);
+  if (sceneAutresArtistes.has(cle)) return {lettre:'Autres', tri:cle};
+  let tri=sceneTriArtistes.get(cle);
+  if (!tri) {
+    const mots=cle.split(' ');
+    // Un groupe commençant par un article est classé au mot suivant.
+    if (['le','la','les','the','los','las','el'].includes(mots[0]) && mots.length>1) tri=mots.slice(1).join(' ');
+    else if (/^[0-9]/.test(cle)) tri=cle;
+    else if (cle.includes(' et ') || cle.includes(' and ') || String(nom).includes('&')) tri=cle;
+    else tri=mots[mots.length-1] || cle;
+  }
+  const lettre=/^[a-z]/.test(tri) ? tri.charAt(0).toUpperCase() : /^[0-9]/.test(tri) ? '0–9' : 'Autres';
+  return {lettre:lettre,tri:tri};
+}
+function recenserArtistesIndex() {
+  const langue=document.querySelector('input[name="langue"]:checked');
+  const filtre=langue ? langue.value : 'toutes';
+  const artistes=new Map();
+  document.querySelectorAll('#dataTable tbody tr').forEach(function(row) {
+    if (filtre !== 'toutes' && normaliserTexte(row.getAttribute('data-langue') || '') !== filtre) return;
+    const bouton=row.querySelector('.artiste-bouton');
+    const nom=nomArtisteIndex(bouton ? bouton.dataset.artiste : '');
+    const cle=cleArtisteIndex(nom);
+    if (!cle) return;
+    if (!artistes.has(cle)) {
+      const classe=classementArtisteIndex(nom);
+      artistes.set(cle,{nom:nom,cle:cle,lettre:classe.lettre,tri:classe.tri,nombre:0});
+    }
+    artistes.get(cle).nombre++;
+  });
+  return Array.from(artistes.values()).sort(function(a,b) {
+    if(a.lettre==='Autres' && b.lettre!=='Autres') return 1;
+    if(b.lettre==='Autres' && a.lettre!=='Autres') return -1;
+    return a.tri.localeCompare(b.tri,'fr',{numeric:true}) || a.nom.localeCompare(b.nom,'fr');
+  });
+}
+(function() {
+  const dialogue=document.getElementById('scene-artistes');
+  const ouvrir=document.getElementById('scene-ouvrir-artistes');
+  const fermer=document.getElementById('scene-fermer-artistes');
+  const alphabet=document.getElementById('scene-alphabet');
+  const liste=document.getElementById('scene-artistes-liste');
+  const resume=document.getElementById('scene-artistes-resume');
+  let artistes=[], lettre='Tous';
+  const lettres='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(['Tous','0–9','Autres']);
+  function afficher() {
+    alphabet.replaceChildren();
+    lettres.forEach(function(l) {
+      const b=document.createElement('button'); b.type='button'; b.textContent=l;
+      b.setAttribute('aria-pressed',String(l===lettre));
+      if(l.length>1)b.className='scene-alphabet-large';
+      b.disabled=l!=='Tous' && !artistes.some(function(a){return a.lettre===l;});
+      b.addEventListener('click',function(){lettre=l;afficher();});
+      alphabet.appendChild(b);
+    });
+    const resultat=artistes.filter(function(a){return lettre==='Tous'||a.lettre===lettre;});
+    resume.textContent=resultat.length+' '+(resultat.length===1?'entrée':'entrées');
+    liste.replaceChildren();
+    resultat.forEach(function(a) {
+      const b=document.createElement('button'); b.type='button';
+      const nom=document.createElement('span'); nom.textContent=a.nom;
+      const nombre=document.createElement('span'); nombre.textContent=String(a.nombre);
+      b.setAttribute('aria-label',a.nom+', '+a.nombre+' '+(a.nombre===1?'chanson':'chansons'));
+      b.append(nom,nombre);
+      b.addEventListener('click',function(){
+        dialogue.close(); rechercherArtiste(a.nom,true);
+      });
+      liste.appendChild(b);
+    });
+    liste.scrollTop=0;
+  }
+  ouvrir.addEventListener('click',function(){
+    artistes=recenserArtistesIndex(); lettre='Tous'; afficher(); dialogue.showModal(); fermer.focus({preventScroll:true});
+  });
+  fermer.addEventListener('click',function(){dialogue.close();});
+})();
+
 function filterTable() {
 
   const recherche = normaliserTexte(
@@ -26527,7 +26773,7 @@ function filterTable() {
 
 
 
-      const artisteLigne = normaliserTexte(
+      const artisteLigne = cleArtisteIndex(
 
         boutonArtiste
 
@@ -26551,7 +26797,7 @@ function filterTable() {
 
         recherche,
 
-        texteLigne
+        texteLigne + " " + artisteLigne
 
       );
 
@@ -26589,9 +26835,9 @@ function filterTable() {
 
 
 
-function rechercherArtiste(artiste) {
+function rechercherArtiste(artiste, conserverLangue) {
 
-  artisteSelectionne = normaliserTexte(
+  artisteSelectionne = cleArtisteIndex(
 
     artiste || ""
 
@@ -26609,7 +26855,7 @@ function rechercherArtiste(artiste) {
 
 
 
-  if (toutesLesLangues) {
+  if (toutesLesLangues && !conserverLangue) {
 
     toutesLesLangues.checked = true;
 
@@ -26698,6 +26944,7 @@ function retourAccueil() {
   'use strict';
   const accueil = document.getElementById('returnBtn');
   const sortie = document.getElementById('scene-sortie');
+  const indexArtistes = document.getElementById('scene-artistes');
   const invitation = document.getElementById('scene-installation');
   const rester = document.getElementById('scene-rester');
   const quitter = document.getElementById('scene-quitter');
@@ -26804,7 +27051,7 @@ function retourAccueil() {
   function restaurer(donnees) {
     if (!donnees || donnees.mode !== mode) return;
     searchInput.value = donnees.recherche || '';
-    artisteSelectionne = donnees.artiste || '';
+    artisteSelectionne = cleArtisteIndex(donnees.artiste || '');
     document.querySelectorAll('input[name="langue"]').forEach(function(b) { b.checked = b.value === donnees.langue; });
     if (!document.querySelector('input[name="langue"]:checked')) document.getElementById('langue-toutes').checked = true;
     filterTable();
@@ -26940,14 +27187,14 @@ function retourAccueil() {
   // Le garde est créé après une vraie interaction. Un retour de la chanson arrive
   // directement sur l'entrée liste ; un retour supplémentaire affiche la confirmation.
   document.addEventListener('click', function(e) {
-    if (sortie.open || invitation.open || quitterEnCours || !e.isTrusted) return;
+    if (indexArtistes.open || sortie.open || invitation.open || quitterEnCours || !e.isTrusted) return;
     restauration++;
     ouvrirListe();
     const a = e.target.closest && e.target.closest('#dataTable a[href]');
     if (a) memoriser();
   }, true);
   document.addEventListener('keydown', function(e) {
-    if (!e.isTrusted || sortie.open || invitation.open || quitterEnCours || e.key === 'Escape') return;
+    if (!e.isTrusted || indexArtistes.open || sortie.open || invitation.open || quitterEnCours || e.key === 'Escape') return;
     restauration++; ouvrirListe();
   }, true);
   // Un défilement tactile seul peut ne pas constituer une activation Chrome.
@@ -26955,6 +27202,7 @@ function retourAccueil() {
   window.addEventListener('pagehide', memoriser);
   window.addEventListener('popstate', function() {
     if (quitterEnCours) return;
+    if (indexArtistes.open) { indexArtistes.close(); ouvrirListe(); return; }
     const courant = etat();
     if (courant && courant.phase === 'base') afficherSortie();
     else if (courant && courant.phase === 'liste') { fermerFenetres(false); restaurer(courant.donnees); }
