@@ -811,7 +811,10 @@ tr.hidden {
 .scene-dialogue .scene-icone { display: block; width: 72px; height: 72px; margin: 24px auto 8px; border-radius: 16px; }
 .scene-dialogue .scene-nom { display: block; font-weight: bold; }
 #scene-installation .scene-prioritaire { margin-top: 48px; }
-#scene-confirmer-installation { margin-top: 24px; }
+#scene-confirmer-installation, #scene-partager { margin-top: 24px; }
+#scene-installation .scene-avantage { text-align: center; }
+#scene-installation .scene-lien { box-sizing: border-box; width: 100%; padding: 12px 8px; margin-top: 12px; font-size: 16px; }
+#scene-installation .scene-lien[hidden], #scene-installation p[hidden] { display: none; }
 .scene-dialogue p { margin: 16px 0 0; font-size: 16px; text-align: left; }
 @media (max-height: 520px) { .scene-dialogue { padding: 12px; } .scene-dialogue h2 { margin-bottom: 12px; } .scene-dialogue .scene-icone { width: 48px; height: 48px; margin-top: 16px; } }
 
@@ -25969,10 +25972,14 @@ tr.hidden {
   <button type="button" class="scene-prioritaire" id="scene-rester">Je cherche ma chanson</button>
 </dialog>
 <dialog id="scene-installation" class="scene-dialogue" aria-labelledby="scene-titre-installation">
-  <h2 id="scene-titre-installation">Retrouvez facilement Scène ouverte</h2>
+  <h2 id="scene-titre-installation">Gardez Scène ouverte à portée de main</h2>
   <button type="button" class="scene-secondaire" id="scene-sans-ajouter">Quitter sans ajouter</button>
   <img class="scene-icone" src="/scene-ouverte-192.svg" alt="">
   <span class="scene-nom">Scène ouverte</span>
+  <p class="scene-avantage">Retrouvez à tout moment votre répertoire de chansons, sans scanner le QR code.</p>
+  <button type="button" class="scene-secondaire" id="scene-partager">Partager le lien</button>
+  <p id="scene-etat-partage" aria-live="polite" hidden></p>
+  <input id="scene-lien-partage" class="scene-lien" type="text" readonly aria-label="Adresse permanente de Scène ouverte à copier" value="https://scene-ouverte.netlify.app/" hidden>
   <p id="scene-aide-installation" aria-live="polite" hidden></p>
   <button type="button" class="scene-secondaire" id="scene-confirmer-installation" hidden>Raccourci vérifié : quitter</button>
   <button type="button" class="scene-prioritaire" id="scene-ajouter">Ajouter à mon écran d'accueil</button>
@@ -26669,33 +26676,30 @@ function retourAccueil() {
   const sansAjouter = document.getElementById('scene-sans-ajouter');
   const aide = document.getElementById('scene-aide-installation');
   const confirmerInstallation = document.getElementById('scene-confirmer-installation');
+  const partager = document.getElementById('scene-partager');
+  const etatPartage = document.getElementById('scene-etat-partage');
+  const lienPartage = document.getElementById('scene-lien-partage');
+  const adressePermanente = 'https://scene-ouverte.netlify.app/';
   const mode = modePublicite ? 'public' : 'html';
-  // Nouvelle clé : les anciennes invitations ou acceptations ne valent pas confirmation.
-  const cleInstallation = 'scene-ouverte:raccourci-verifie:v2';
+  // Aucune mémorisation permanente : un raccourci peut être supprimé ou absent.
   let position = null, geste = null, bloquerClic = false;
-  let promptInstallation = null, invitationVue = false, installationEnCours = false;
+  let promptInstallation = null, installationEnCours = false;
   let quitterEnCours = false, dernierFocus = null, restauration = 0;
-  let signalInstallation = false, minuterieSortie = null;
+  let minuterieSortie = null;
   const etat = () => history.state && history.state.sceneOuverteV1;
-  function lireLocal(cle) { try { return localStorage.getItem(cle); } catch(e) { return null; } }
-  function ecrireLocal(cle, valeur) { try { localStorage.setItem(cle, valeur); } catch(e) {} }
-  function installee() {
-    const autonome = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-    if (autonome) ecrireLocal(cleInstallation, '1');
-    return autonome || lireLocal(cleInstallation) === '1';
+  function autonome() {
+    return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   }
-  installee();
   window.addEventListener('beforeinstallprompt', function(e) {
     e.preventDefault(); promptInstallation = e;
   });
   function afficherVerification() {
-    aide.textContent = 'Vérifiez sur votre écran d’accueil que le raccourci Scène ouverte est bien présent, puis revenez ici. Confirmez uniquement si vous le voyez. Si le raccourci est absent, essayez l’ajout depuis le menu de votre navigateur.';
+    aide.textContent = 'Vérifiez que Scène ouverte figure sur votre écran d’accueil. Si l’icône est absente, utilisez le menu ⋮ de Chrome (en haut ou en bas) → Installer et créer un raccourci → Créer un raccourci → Ajouter. Sur iPhone, utilisez Partager → Sur l’écran d’accueil dans Safari.';
     aide.hidden = false;
     confirmerInstallation.hidden = false;
   }
   window.addEventListener('appinstalled', function() {
     promptInstallation = null;
-    signalInstallation = true;
     // Sur Android, ce signal peut précéder la création effective du raccourci.
     if (invitation.open) afficherVerification();
   });
@@ -26823,28 +26827,49 @@ function retourAccueil() {
     try { if (!window.closed && history.length > 1) history.back(); } catch(e) {}
   }
   function proposerInstallation() {
-    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (installee() || invitationVue || (!mobile && !promptInstallation)) { partir(); return; }
-    // Une proposition au maximum pendant cette consultation, sans bloquer les visites suivantes.
-    invitationVue = true;
+    // Même si Chrome pense que l’application est installée, proposer un accès durable.
+    // En mode autonome, l’utilisateur dispose déjà d’un accès installé.
+    if (autonome()) { partir(); return; }
     if (sortie.open) sortie.close();
     aide.hidden = true; ajouter.disabled = false;
     confirmerInstallation.hidden = true;
-    invitation.showModal();
-    if (signalInstallation) afficherVerification();
+    etatPartage.hidden = true; lienPartage.hidden = true;
+    if (!invitation.open) invitation.showModal();
     ajouter.focus({preventScroll:true});
   }
   quitter.addEventListener('click', proposerInstallation);
   rester.addEventListener('click', continuer);
   sansAjouter.addEventListener('click', partir);
-  confirmerInstallation.addEventListener('click', function() {
-    // Confirmation explicite : seul l’utilisateur peut vérifier l’icône sur son écran.
-    ecrireLocal(cleInstallation, '1');
-    partir();
+  confirmerInstallation.addEventListener('click', partir);
+  partager.addEventListener('click', async function() {
+    const donnees = {title:'Scène ouverte', text:'Retrouvez le répertoire de chansons Scène ouverte.', url:adressePermanente};
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share(donnees); return; }
+      catch(e) { if (e && e.name === 'AbortError') return; }
+    }
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('Copie indisponible');
+      await navigator.clipboard.writeText(adressePermanente);
+      if (!invitation.open) return;
+      etatPartage.textContent = 'Lien copié. Collez-le dans un SMS, un courriel ou votre messagerie.';
+      etatPartage.hidden = false;
+    } catch(e) {
+      if (!invitation.open) return;
+      etatPartage.textContent = 'Copiez cette adresse pour la conserver ou la transmettre.';
+      etatPartage.hidden = false; lienPartage.hidden = false;
+      lienPartage.focus(); lienPartage.select();
+    }
   });
+  function aideManuelle() {
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const android = /Android/i.test(navigator.userAgent);
+    aide.textContent = ios ? 'Ouvrez Scène ouverte dans Safari, touchez Partager, puis Sur l’écran d’accueil et Ajouter.' : android ? 'Dans Chrome, ouvrez le menu ⋮ (en haut ou en bas), puis Installer et créer un raccourci → Créer un raccourci → Ajouter. Si vous êtes dans une autre application, ouvrez d’abord la page dans Chrome. Vérifiez ensuite l’icône sur votre écran d’accueil.' : 'Dans le menu de votre navigateur, cherchez Installer, Créer un raccourci ou Ajouter aux favoris. Vous pouvez aussi partager ou copier le lien.';
+    aide.hidden = false;
+    confirmerInstallation.hidden = false;
+    aide.scrollIntoView({block:'nearest'});
+  }
   ajouter.addEventListener('click', async function() {
     if (installationEnCours) return;
-    if (signalInstallation) { afficherVerification(); return; }
     if (promptInstallation) {
       const p = promptInstallation; promptInstallation = null;
       installationEnCours = true; ajouter.disabled = true;
@@ -26855,15 +26880,11 @@ function retourAccueil() {
           if (invitation.open) afficherVerification();
           return;
         }
-      } catch(e) { /* Le navigateur peut refuser la demande : aide manuelle. */ }
+      } catch(e) { /* La demande native peut être refusée : aide manuelle. */ }
       finally { installationEnCours = false; ajouter.disabled = false; }
     }
     if (!invitation.open || quitterEnCours) return;
-    if (signalInstallation) { afficherVerification(); return; }
-    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    aide.textContent = ios ? 'Dans Safari, touchez Partager, puis Sur l’écran d’accueil. Validez Ajouter. Vérifiez le raccourci sur votre écran d’accueil, puis revenez ici.' : 'Dans Chrome, ouvrez le menu ⋮, puis Ajouter à l’écran d’accueil (ou Installer l’application), et confirmez. Vérifiez le raccourci sur votre écran d’accueil, puis revenez ici.';
-    aide.hidden = false;
-    confirmerInstallation.hidden = false;
+    aideManuelle();
   });
   [sortie, invitation].forEach(function(d) {
     d.addEventListener('cancel', function(e) { e.preventDefault(); continuer(); });
