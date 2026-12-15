@@ -811,6 +811,7 @@ tr.hidden {
 .scene-dialogue .scene-icone { display: block; width: 72px; height: 72px; margin: 24px auto 8px; border-radius: 16px; }
 .scene-dialogue .scene-nom { display: block; font-weight: bold; }
 #scene-installation .scene-prioritaire { margin-top: 48px; }
+#scene-confirmer-installation { margin-top: 24px; }
 .scene-dialogue p { margin: 16px 0 0; font-size: 16px; text-align: left; }
 @media (max-height: 520px) { .scene-dialogue { padding: 12px; } .scene-dialogue h2 { margin-bottom: 12px; } .scene-dialogue .scene-icone { width: 48px; height: 48px; margin-top: 16px; } }
 
@@ -25905,7 +25906,6 @@ tr.hidden {
 <dialog id="scene-sortie" class="scene-dialogue" aria-labelledby="scene-titre-sortie">
   <h2 id="scene-titre-sortie">Quitter Scène ouverte ?</h2>
   <button type="button" class="scene-secondaire" id="scene-quitter">Quitter</button>
-  <p id="scene-message-sortie" hidden>Vous pouvez maintenant fermer cet onglet ou utiliser la touche Retour de votre téléphone.</p>
   <button type="button" class="scene-prioritaire" id="scene-rester">Je cherche ma chanson</button>
 </dialog>
 <dialog id="scene-installation" class="scene-dialogue" aria-labelledby="scene-titre-installation">
@@ -25914,6 +25914,7 @@ tr.hidden {
   <img class="scene-icone" src="/scene-ouverte-192.svg" alt="">
   <span class="scene-nom">Scène ouverte</span>
   <p id="scene-aide-installation" aria-live="polite" hidden></p>
+  <button type="button" class="scene-secondaire" id="scene-confirmer-installation" hidden>Raccourci vérifié : quitter</button>
   <button type="button" class="scene-prioritaire" id="scene-ajouter">Ajouter à mon écran d'accueil</button>
 </dialog>
 
@@ -26607,24 +26608,36 @@ function retourAccueil() {
   const ajouter = document.getElementById('scene-ajouter');
   const sansAjouter = document.getElementById('scene-sans-ajouter');
   const aide = document.getElementById('scene-aide-installation');
-  const messageSortie = document.getElementById('scene-message-sortie');
+  const confirmerInstallation = document.getElementById('scene-confirmer-installation');
   const mode = modePublicite ? 'public' : 'html';
-  const cleInvitation = 'scene-ouverte:invitation-raccourci:v1';
+  // Nouvelle clé : les anciennes invitations ou acceptations ne valent pas confirmation.
+  const cleInstallation = 'scene-ouverte:raccourci-verifie:v2';
   let position = null, geste = null, bloquerClic = false;
   let promptInstallation = null, invitationVue = false, installationEnCours = false;
   let quitterEnCours = false, dernierFocus = null, restauration = 0;
+  let signalInstallation = false, minuterieSortie = null;
   const etat = () => history.state && history.state.sceneOuverteV1;
   function lireLocal(cle) { try { return localStorage.getItem(cle); } catch(e) { return null; } }
   function ecrireLocal(cle, valeur) { try { localStorage.setItem(cle, valeur); } catch(e) {} }
   function installee() {
-    return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || lireLocal('scene-ouverte:installee') === '1';
+    const autonome = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    if (autonome) ecrireLocal(cleInstallation, '1');
+    return autonome || lireLocal(cleInstallation) === '1';
   }
+  installee();
   window.addEventListener('beforeinstallprompt', function(e) {
     e.preventDefault(); promptInstallation = e;
   });
+  function afficherVerification() {
+    aide.textContent = 'Vérifiez sur votre écran d’accueil que le raccourci Scène ouverte est bien présent, puis revenez ici. Confirmez uniquement si vous le voyez. Si le raccourci est absent, essayez l’ajout depuis le menu de votre navigateur.';
+    aide.hidden = false;
+    confirmerInstallation.hidden = false;
+  }
   window.addEventListener('appinstalled', function() {
     promptInstallation = null;
-    ecrireLocal('scene-ouverte:installee', '1');
+    signalInstallation = true;
+    // Sur Android, ce signal peut précéder la création effective du raccourci.
+    if (invitation.open) afficherVerification();
   });
 
   function placer(x, y) {
@@ -26719,8 +26732,6 @@ function retourAccueil() {
   function afficherSortie() {
     if (sortie.open || invitation.open || quitterEnCours) return;
     dernierFocus = document.activeElement;
-    messageSortie.hidden = true;
-    quitter.hidden = false;
     sortie.showModal(); rester.focus({preventScroll:true});
   }
   function continuer() {
@@ -26728,50 +26739,71 @@ function retourAccueil() {
     fermerFenetres(true);
     ouvrirListe();
   }
+  function annulerMinuterieSortie() {
+    if (minuterieSortie !== null) window.clearTimeout(minuterieSortie);
+    minuterieSortie = null;
+  }
+  window.addEventListener('pagehide', annulerMinuterieSortie);
   function partir() {
     if (quitterEnCours) return;
     quitterEnCours = true;
     fermerFenetres(false);
-    // Une sortie confirmée ne doit pas être interceptée une deuxième fois.
+    // Une sortie confirmée ne doit jamais rouvrir le dialogue.
     try { remplacer('sortie', null); } catch(e) {}
-    const avant = window.navigation && typeof navigation.canGoBack === 'boolean' ? navigation.canGoBack : history.length > 1;
-    if (avant) { history.back(); }
-    else { try { window.close(); } catch(e) {} }
-    // Android peut interdire window.close() sur un onglet ouvert par l'utilisateur.
-    // Dans ce cas, le bouton Retour natif reste libre et l'utilisateur peut fermer l'onglet.
-    window.setTimeout(function() {
-      if (!quitterEnCours || document.visibilityState === 'hidden') return;
-      quitter.hidden = true; messageSortie.hidden = false;
-      if (!sortie.open) sortie.showModal();
-      rester.focus({preventScroll:true});
-    }, 500);
+    // Si le navigateur refuse de fermer l’onglet et ne revient pas en arrière,
+    // remplacer le document par une page neutre sans garde d’historique.
+    minuterieSortie = window.setTimeout(function() {
+      minuterieSortie = null;
+      if (!quitterEnCours) return;
+      try { window.location.replace('about:blank'); } catch(e) {
+        // Le dialogue reste fermé et la touche Retour n’est plus interceptée.
+      }
+    }, 1200);
+    try { window.close(); } catch(e) {}
+    try { if (!window.closed && history.length > 1) history.back(); } catch(e) {}
   }
   function proposerInstallation() {
     const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (installee() || invitationVue || lireLocal(cleInvitation) === '1' || (!mobile && !promptInstallation)) { partir(); return; }
-    invitationVue = true; ecrireLocal(cleInvitation,'1');
+    if (installee() || invitationVue || (!mobile && !promptInstallation)) { partir(); return; }
+    // Une proposition au maximum pendant cette consultation, sans bloquer les visites suivantes.
+    invitationVue = true;
     if (sortie.open) sortie.close();
     aide.hidden = true; ajouter.disabled = false;
-    invitation.showModal(); ajouter.focus({preventScroll:true});
+    confirmerInstallation.hidden = true;
+    invitation.showModal();
+    if (signalInstallation) afficherVerification();
+    ajouter.focus({preventScroll:true});
   }
   quitter.addEventListener('click', proposerInstallation);
   rester.addEventListener('click', continuer);
   sansAjouter.addEventListener('click', partir);
+  confirmerInstallation.addEventListener('click', function() {
+    // Confirmation explicite : seul l’utilisateur peut vérifier l’icône sur son écran.
+    ecrireLocal(cleInstallation, '1');
+    partir();
+  });
   ajouter.addEventListener('click', async function() {
     if (installationEnCours) return;
+    if (signalInstallation) { afficherVerification(); return; }
     if (promptInstallation) {
       const p = promptInstallation; promptInstallation = null;
       installationEnCours = true; ajouter.disabled = true;
       try {
         await p.prompt();
         const choix = await p.userChoice;
-        if (choix && choix.outcome === 'accepted') { partir(); return; }
+        if (choix && choix.outcome === 'accepted') {
+          if (invitation.open) afficherVerification();
+          return;
+        }
       } catch(e) { /* Le navigateur peut refuser la demande : aide manuelle. */ }
       finally { installationEnCours = false; ajouter.disabled = false; }
     }
+    if (!invitation.open || quitterEnCours) return;
+    if (signalInstallation) { afficherVerification(); return; }
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    aide.textContent = ios ? 'Dans Safari, touchez Partager, puis Sur l’écran d’accueil. Validez Ajouter.' : 'Dans Chrome, ouvrez le menu ⋮, puis Ajouter à l’écran d’accueil (ou Installer l’application), et confirmez. Revenez ensuite ici pour quitter.';
+    aide.textContent = ios ? 'Dans Safari, touchez Partager, puis Sur l’écran d’accueil. Validez Ajouter. Vérifiez le raccourci sur votre écran d’accueil, puis revenez ici.' : 'Dans Chrome, ouvrez le menu ⋮, puis Ajouter à l’écran d’accueil (ou Installer l’application), et confirmez. Vérifiez le raccourci sur votre écran d’accueil, puis revenez ici.';
     aide.hidden = false;
+    confirmerInstallation.hidden = false;
   });
   [sortie, invitation].forEach(function(d) {
     d.addEventListener('cancel', function(e) { e.preventDefault(); continuer(); });
@@ -26810,7 +26842,7 @@ function retourAccueil() {
   }
   window.addEventListener('pageshow', function(e) {
     if (e.persisted) {
-      quitterEnCours = false; fermerFenetres(false);
+      annulerMinuterieSortie(); quitterEnCours = false; fermerFenetres(false);
       const c = etat();
       if (c && c.phase === 'liste') restaurer(c.donnees);
       else if (c && c.phase === 'base') afficherSortie();
