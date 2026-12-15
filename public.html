@@ -25,6 +25,9 @@
 
 
 <title>Scène ouverte</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#e91e63">
+<link rel="apple-touch-icon" href="/scene-ouverte-192.svg">
 
 
 
@@ -786,6 +789,30 @@ tr.hidden {
 }
 
 
+
+/* Bouton flottant : glissement tactile sans défilement de la page. */
+#returnBtn { touch-action: none; user-select: none; -webkit-user-select: none; }
+#returnBtn:active { cursor: grabbing; }
+.scene-dialogue {
+  box-sizing: border-box; position: fixed; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0;
+  margin: 0 auto; width: min(94vw, 440px); max-width: 94vw;
+  max-height: 92vh; max-height: 92dvh; overflow: auto;
+  padding: 22px 18px; border: 0; border-radius: 20px; background: #fff; color: #333;
+  box-shadow: 0 6px 36px rgba(0,0,0,.32); text-align: center;
+  font: 18px/1.35 Arial,sans-serif;
+}
+.scene-dialogue::backdrop { background: rgba(0,0,0,.60); }
+.scene-dialogue h2 { font-size: 24px; margin: 0 0 22px; }
+.scene-dialogue button { display: block; box-sizing: border-box; width: 100%; padding: 12px 14px; border-radius: 12px; font: bold 20px/1.25 Arial,sans-serif; cursor: pointer; touch-action: manipulation; }
+.scene-dialogue button[hidden] { display: none; }
+.scene-dialogue button:focus-visible { outline: 3px solid #1555a5; outline-offset: 3px; }
+.scene-dialogue .scene-secondaire { min-height: 64px; background: #f5f5f5; color: #333; border: 2px solid #777; }
+.scene-dialogue .scene-prioritaire { min-height: 96px; margin-top: 48px; background: #c2185b; color: white; border: 2px solid #c2185b; font-size: 23px; }
+.scene-dialogue .scene-icone { display: block; width: 72px; height: 72px; margin: 24px auto 8px; border-radius: 16px; }
+.scene-dialogue .scene-nom { display: block; font-weight: bold; }
+#scene-installation .scene-prioritaire { margin-top: 48px; }
+.scene-dialogue p { margin: 16px 0 0; font-size: 16px; text-align: left; }
+@media (max-height: 520px) { .scene-dialogue { padding: 12px; } .scene-dialogue h2 { margin-bottom: 12px; } .scene-dialogue .scene-icone { width: 48px; height: 48px; margin-top: 16px; } }
 
 </style>
 
@@ -25930,12 +25957,26 @@ tr.hidden {
   type="button"
 
   aria-label="Retourner à l'accueil et annuler tous les filtres"
-
-  onclick="retourAccueil();">
+  title="Touchez pour revenir à l’accueil ; glissez pour déplacer">
 
   ↩ Accueil
 
 </button>
+<dialog id="scene-sortie" class="scene-dialogue" aria-labelledby="scene-titre-sortie">
+  <h2 id="scene-titre-sortie">Quitter Scène ouverte ?</h2>
+  <button type="button" class="scene-secondaire" id="scene-quitter">Quitter</button>
+  <p id="scene-message-sortie" hidden>Vous pouvez maintenant fermer cet onglet ou utiliser la touche Retour de votre téléphone.</p>
+  <button type="button" class="scene-prioritaire" id="scene-rester">Je cherche ma chanson</button>
+</dialog>
+<dialog id="scene-installation" class="scene-dialogue" aria-labelledby="scene-titre-installation">
+  <h2 id="scene-titre-installation">Retrouvez facilement Scène ouverte</h2>
+  <button type="button" class="scene-secondaire" id="scene-sans-ajouter">Quitter sans ajouter</button>
+  <img class="scene-icone" src="/scene-ouverte-192.svg" alt="">
+  <span class="scene-nom">Scène ouverte</span>
+  <p id="scene-aide-installation" aria-live="polite" hidden></p>
+  <button type="button" class="scene-prioritaire" id="scene-ajouter">Ajouter à mon écran d'accueil</button>
+</dialog>
+
 
 
 
@@ -26614,6 +26655,229 @@ function retourAccueil() {
 }
 
 
+
+/* Navigation et ergonomie tactile — 15/12/2026. */
+(function() {
+  'use strict';
+  const accueil = document.getElementById('returnBtn');
+  const sortie = document.getElementById('scene-sortie');
+  const invitation = document.getElementById('scene-installation');
+  const rester = document.getElementById('scene-rester');
+  const quitter = document.getElementById('scene-quitter');
+  const ajouter = document.getElementById('scene-ajouter');
+  const sansAjouter = document.getElementById('scene-sans-ajouter');
+  const aide = document.getElementById('scene-aide-installation');
+  const messageSortie = document.getElementById('scene-message-sortie');
+  const mode = modePublicite ? 'public' : 'html';
+  const cleInvitation = 'scene-ouverte:invitation-raccourci:v1';
+  let position = null, geste = null, bloquerClic = false;
+  let promptInstallation = null, invitationVue = false, installationEnCours = false;
+  let quitterEnCours = false, dernierFocus = null, restauration = 0;
+  const etat = () => history.state && history.state.sceneOuverteV1;
+  function lireLocal(cle) { try { return localStorage.getItem(cle); } catch(e) { return null; } }
+  function ecrireLocal(cle, valeur) { try { localStorage.setItem(cle, valeur); } catch(e) {} }
+  function installee() {
+    return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || lireLocal('scene-ouverte:installee') === '1';
+  }
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault(); promptInstallation = e;
+  });
+  window.addEventListener('appinstalled', function() {
+    promptInstallation = null;
+    ecrireLocal('scene-ouverte:installee', '1');
+  });
+
+  function placer(x, y) {
+    const marge = 4;
+    const w = document.documentElement.clientWidth;
+    const h = window.innerHeight;
+    x = Math.max(marge, Math.min(Number(x) || 0, Math.max(marge, w - accueil.offsetWidth - marge)));
+    y = Math.max(marge, Math.min(Number(y) || 0, Math.max(marge, h - accueil.offsetHeight - marge)));
+    accueil.style.right = 'auto'; accueil.style.bottom = 'auto';
+    accueil.style.left = x + 'px'; accueil.style.top = y + 'px';
+    position = {x:x, y:y};
+  }
+  function positionInitiale() {
+    position = null;
+    accueil.style.left = ''; accueil.style.top = '';
+    accueil.style.right = ''; accueil.style.bottom = '';
+  }
+  window.addEventListener('resize', function() { if (position) placer(position.x, position.y); });
+  accueil.addEventListener('pointerdown', function(e) {
+    if (!e.isPrimary || e.button !== 0) return;
+    bloquerClic = false;
+    const r = accueil.getBoundingClientRect();
+    geste = {id:e.pointerId, x:e.clientX, y:e.clientY, gauche:r.left, haut:r.top, bouge:false};
+    try { accueil.setPointerCapture(e.pointerId); } catch(err) {}
+  });
+  accueil.addEventListener('pointermove', function(e) {
+    if (!geste || geste.id !== e.pointerId) return;
+    const dx = e.clientX - geste.x, dy = e.clientY - geste.y;
+    if (!geste.bouge && Math.hypot(dx, dy) < 8) return;
+    geste.bouge = true; bloquerClic = true;
+    placer(geste.gauche + dx, geste.haut + dy);
+  });
+  function finGeste(e) {
+    if (!geste || geste.id !== e.pointerId) return;
+    if (geste.bouge || e.type !== 'pointerup') bloquerClic = true;
+    geste = null;
+  }
+  accueil.addEventListener('pointerup', finGeste);
+  accueil.addEventListener('pointercancel', finGeste);
+  accueil.addEventListener('lostpointercapture', finGeste);
+  accueil.addEventListener('click', function(e) {
+    if (bloquerClic && e.detail !== 0) { e.preventDefault(); bloquerClic = false; return; }
+    bloquerClic = false; retourAccueil();
+  });
+
+  /* L'état appartient à l'entrée d'historique de cet onglet, pas au navigateur entier. */
+  function instantane() {
+    const langue = document.querySelector('input[name="langue"]:checked');
+    return {mode:mode, recherche:searchInput.value, artiste:artisteSelectionne,
+      langue:langue ? langue.value : 'toutes', x:window.scrollX, y:window.scrollY,
+      bouton:position ? {x:position.x,y:position.y} : null};
+  }
+  function remplacer(phase, donnees) {
+    history.replaceState(Object.assign({},history.state || {},{sceneOuverteV1:{phase:phase, donnees:donnees || null}}),'');
+  }
+  function memoriser() {
+    const courant = etat();
+    if (courant && courant.phase === 'liste' && !quitterEnCours) {
+      try { remplacer('liste', instantane()); } catch(e) {}
+    }
+  }
+  function restaurer(donnees) {
+    if (!donnees || donnees.mode !== mode) return;
+    searchInput.value = donnees.recherche || '';
+    artisteSelectionne = donnees.artiste || '';
+    document.querySelectorAll('input[name="langue"]').forEach(function(b) { b.checked = b.value === donnees.langue; });
+    if (!document.querySelector('input[name="langue"]:checked')) document.getElementById('langue-toutes').checked = true;
+    filterTable();
+    if (donnees.bouton) placer(donnees.bouton.x, donnees.bouton.y); else positionInitiale();
+    const numero = ++restauration;
+    function defiler() { if (numero === restauration) window.scrollTo(Number(donnees.x)||0, Number(donnees.y)||0); }
+    defiler(); requestAnimationFrame(defiler);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(defiler);
+  }
+  function ouvrirListe() {
+    const courant = etat();
+    if (courant && courant.phase === 'liste') return;
+    const donnees = instantane();
+    try {
+      if (!courant || courant.phase !== 'base') remplacer('base', null);
+      history.pushState({sceneOuverteV1:{phase:'liste',donnees:donnees}},'');
+    } catch(e) { /* Ne jamais bloquer la navigation si l'historique est indisponible. */ }
+  }
+  function fermerFenetres(reprendreFocus) {
+    if (sortie.open) sortie.close();
+    if (invitation.open) invitation.close();
+    if (reprendreFocus && dernierFocus && dernierFocus.isConnected) {
+      try { dernierFocus.focus({preventScroll:true}); } catch(e) {}
+    }
+    dernierFocus = null;
+  }
+  function afficherSortie() {
+    if (sortie.open || invitation.open || quitterEnCours) return;
+    dernierFocus = document.activeElement;
+    messageSortie.hidden = true;
+    quitter.hidden = false;
+    sortie.showModal(); rester.focus({preventScroll:true});
+  }
+  function continuer() {
+    quitterEnCours = false;
+    fermerFenetres(true);
+    ouvrirListe();
+  }
+  function partir() {
+    if (quitterEnCours) return;
+    quitterEnCours = true;
+    fermerFenetres(false);
+    // Une sortie confirmée ne doit pas être interceptée une deuxième fois.
+    try { remplacer('sortie', null); } catch(e) {}
+    const avant = window.navigation && typeof navigation.canGoBack === 'boolean' ? navigation.canGoBack : history.length > 1;
+    if (avant) { history.back(); }
+    else { try { window.close(); } catch(e) {} }
+    // Android peut interdire window.close() sur un onglet ouvert par l'utilisateur.
+    // Dans ce cas, le bouton Retour natif reste libre et l'utilisateur peut fermer l'onglet.
+    window.setTimeout(function() {
+      if (!quitterEnCours || document.visibilityState === 'hidden') return;
+      quitter.hidden = true; messageSortie.hidden = false;
+      if (!sortie.open) sortie.showModal();
+      rester.focus({preventScroll:true});
+    }, 500);
+  }
+  function proposerInstallation() {
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (installee() || invitationVue || lireLocal(cleInvitation) === '1' || (!mobile && !promptInstallation)) { partir(); return; }
+    invitationVue = true; ecrireLocal(cleInvitation,'1');
+    if (sortie.open) sortie.close();
+    aide.hidden = true; ajouter.disabled = false;
+    invitation.showModal(); ajouter.focus({preventScroll:true});
+  }
+  quitter.addEventListener('click', proposerInstallation);
+  rester.addEventListener('click', continuer);
+  sansAjouter.addEventListener('click', partir);
+  ajouter.addEventListener('click', async function() {
+    if (installationEnCours) return;
+    if (promptInstallation) {
+      const p = promptInstallation; promptInstallation = null;
+      installationEnCours = true; ajouter.disabled = true;
+      try {
+        await p.prompt();
+        const choix = await p.userChoice;
+        if (choix && choix.outcome === 'accepted') { partir(); return; }
+      } catch(e) { /* Le navigateur peut refuser la demande : aide manuelle. */ }
+      finally { installationEnCours = false; ajouter.disabled = false; }
+    }
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    aide.textContent = ios ? 'Dans Safari, touchez Partager, puis Sur l’écran d’accueil. Validez Ajouter.' : 'Dans Chrome, ouvrez le menu ⋮, puis Ajouter à l’écran d’accueil (ou Installer l’application), et confirmez. Revenez ensuite ici pour quitter.';
+    aide.hidden = false;
+  });
+  [sortie, invitation].forEach(function(d) {
+    d.addEventListener('cancel', function(e) { e.preventDefault(); continuer(); });
+  });
+
+  // Le garde est créé après une vraie interaction. Un retour de la chanson arrive
+  // directement sur l'entrée liste ; un retour supplémentaire affiche la confirmation.
+  document.addEventListener('click', function(e) {
+    if (sortie.open || invitation.open || quitterEnCours || !e.isTrusted) return;
+    restauration++;
+    ouvrirListe();
+    const a = e.target.closest && e.target.closest('#dataTable a[href]');
+    if (a) memoriser();
+  }, true);
+  document.addEventListener('keydown', function(e) {
+    if (!e.isTrusted || sortie.open || invitation.open || quitterEnCours || e.key === 'Escape') return;
+    restauration++; ouvrirListe();
+  }, true);
+  // Un défilement tactile seul peut ne pas constituer une activation Chrome.
+  document.addEventListener('pointerdown', function() { restauration++; }, {passive:true});
+  window.addEventListener('pagehide', memoriser);
+  window.addEventListener('popstate', function() {
+    if (quitterEnCours) return;
+    const courant = etat();
+    if (courant && courant.phase === 'base') afficherSortie();
+    else if (courant && courant.phase === 'liste') { fermerFenetres(false); restaurer(courant.donnees); }
+  });
+  const nav = performance.getEntriesByType('navigation')[0];
+  const courant = etat();
+  if (nav && nav.type === 'back_forward' && courant && courant.phase === 'liste') {
+    restaurer(courant.donnees);
+  } else if (nav && nav.type === 'back_forward' && courant && courant.phase === 'base') {
+    afficherSortie();
+  } else if (!courant || courant.phase === 'sortie') {
+    try { remplacer('base', null); } catch(e) {}
+  }
+  window.addEventListener('pageshow', function(e) {
+    if (e.persisted) {
+      quitterEnCours = false; fermerFenetres(false);
+      const c = etat();
+      if (c && c.phase === 'liste') restaurer(c.donnees);
+      else if (c && c.phase === 'base') afficherSortie();
+    }
+  });
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+})();
 
 </script>
 
