@@ -27030,15 +27030,33 @@ function recenserArtistesIndex() {
     return a.tri.localeCompare(b.tri,'fr',{numeric:true}) || a.nom.localeCompare(b.nom,'fr');
   });
 }
-(function() {
+const sceneIndexArtistes = (function() {
   const dialogue=document.getElementById('scene-artistes');
   const ouvrir=document.getElementById('scene-ouvrir-artistes');
   const fermer=document.getElementById('scene-fermer-artistes');
   const alphabet=document.getElementById('scene-alphabet');
   const liste=document.getElementById('scene-artistes-liste');
   const resume=document.getElementById('scene-artistes-resume');
-  let artistes=[], lettre='Tous';
+  let artistes=[], lettre='Tous', ancre='', revision=0;
   const lettres='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').concat(['Tous','0–9','Autres']);
+  function boutonArtiste(cle) {
+    return Array.from(liste.querySelectorAll('button')).find(function(b) {
+      return b.dataset.cleArtiste===cle;
+    });
+  }
+  function instantane(cle) {
+    if (cle !== undefined) ancre=cle;
+    let bouton=ancre ? boutonArtiste(ancre) : null;
+    // Si l'utilisateur a ensuite défilé ailleurs, conserver son nouveau
+    // défilement sans le ramener de force sur l'ancien artiste.
+    if (cle===undefined && bouton) {
+      const r=bouton.getBoundingClientRect(), l=liste.getBoundingClientRect();
+      if (r.bottom<=l.top || r.top>=l.bottom) { ancre=''; bouton=null; }
+    }
+    return {lettre:lettre, scrollListe:liste.scrollTop, scrollDialogue:dialogue.scrollTop,
+      artiste:ancre,
+      decalage:bouton ? bouton.getBoundingClientRect().top-liste.getBoundingClientRect().top : null};
+  }
   function afficher() {
     alphabet.replaceChildren();
     lettres.forEach(function(l) {
@@ -27046,7 +27064,7 @@ function recenserArtistesIndex() {
       b.setAttribute('aria-pressed',String(l===lettre));
       if(l.length>1)b.className='scene-alphabet-large';
       b.disabled=l!=='Tous' && !artistes.some(function(a){return a.lettre===l;});
-      b.addEventListener('click',function(){lettre=l;afficher();});
+      b.addEventListener('click',function(){sceneNavigation.choisirLettre(l);});
       alphabet.appendChild(b);
     });
     const resultat=artistes.filter(function(a){return lettre==='Tous'||a.lettre===lettre;});
@@ -27054,21 +27072,54 @@ function recenserArtistesIndex() {
     liste.replaceChildren();
     resultat.forEach(function(a) {
       const b=document.createElement('button'); b.type='button';
+      b.dataset.cleArtiste=a.cle;
       const nom=document.createElement('span'); nom.textContent=a.nom;
       const nombre=document.createElement('span'); nombre.textContent=String(a.nombre);
       b.setAttribute('aria-label',a.nom+', '+a.nombre+' '+(a.nombre===1?'chanson':'chansons'));
       b.append(nom,nombre);
-      b.addEventListener('click',function(){
-        dialogue.close(); rechercherArtiste(a.nom,true);
-      });
+      b.addEventListener('click',function(){sceneNavigation.choisirArtiste(a.nom,a.cle);});
       liste.appendChild(b);
     });
     liste.scrollTop=0;
   }
-  ouvrir.addEventListener('click',function(){
-    artistes=recenserArtistesIndex(); lettre='Tous'; afficher(); dialogue.showModal(); fermer.focus({preventScroll:true});
-  });
-  fermer.addEventListener('click',function(){dialogue.close();});
+  function restaurer(donnees) {
+    donnees=donnees || {};
+    artistes=recenserArtistesIndex();
+    lettre=lettres.includes(donnees.lettre) ? donnees.lettre : 'Tous';
+    ancre=donnees.artiste || '';
+    afficher();
+    if (!dialogue.open) dialogue.showModal();
+    const bouton=ancre ? boutonArtiste(ancre) : null;
+    const numero=++revision;
+    // Le focus ne doit jamais provoquer un saut au début de la liste.
+    (bouton || fermer).focus({preventScroll:true});
+    function defiler() {
+      if (!dialogue.open || numero!==revision) return;
+      dialogue.scrollTop=Number(donnees.scrollDialogue)||0;
+      liste.scrollTop=Number(donnees.scrollListe)||0;
+      if (bouton && typeof donnees.decalage==='number') {
+        // Même artiste au même endroit, y compris si la hauteur a changé.
+        const position=bouton.getBoundingClientRect().top-liste.getBoundingClientRect().top;
+        liste.scrollTop+=position-donnees.decalage;
+        const r=bouton.getBoundingClientRect(), l=liste.getBoundingClientRect();
+        if (r.bottom<=l.top || r.top>=l.bottom) {
+          bouton.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+        }
+      }
+    }
+    defiler(); requestAnimationFrame(defiler);
+  }
+  function fermerDialogue() {
+    revision++;
+    if (dialogue.open) dialogue.close();
+  }
+  dialogue.addEventListener('pointerdown',function(){revision++;},{passive:true});
+  dialogue.addEventListener('keydown',function(){revision++;});
+  ouvrir.addEventListener('click',function(){sceneNavigation.ouvrirIndex();});
+  fermer.addEventListener('click',function(){sceneNavigation.fermerIndex();});
+  // Sur Android, Retour peut déclencher « cancel » au lieu de popstate.
+  dialogue.addEventListener('cancel',function(e){e.preventDefault();sceneNavigation.retourIndex();});
+  return {instantane:instantane, restaurer:restaurer, fermer:fermerDialogue};
 })();
 
 function filterTable() {
@@ -27195,7 +27246,7 @@ function filterTable() {
 
 
 
-function rechercherArtiste(artiste, conserverLangue) {
+function rechercherArtiste(artiste, conserverLangue, sansAnimation) {
 
   artisteSelectionne = cleArtisteIndex(
 
@@ -27237,7 +27288,7 @@ function rechercherArtiste(artiste, conserverLangue) {
 
     .scrollIntoView({
 
-      behavior: "smooth",
+      behavior: sansAnimation ? "instant" : "smooth",
 
       block: "start"
 
@@ -27258,6 +27309,8 @@ function effacerRecherche() {
 
 
 function retourAccueil() {
+
+  if (sceneNavigation.revenirAccueilHistorique()) return;
 
   artisteSelectionne = "";
 
@@ -27299,8 +27352,9 @@ function retourAccueil() {
 
 
 
-/* Navigation et ergonomie tactile — 15/12/2026. */
-(function() {
+/* Navigation et ergonomie tactile — 16/12/2026.
+   L'index, la lettre et les chansons de l'artiste ont chacun leur état. */
+const sceneNavigation = (function() {
   'use strict';
   const accueil = document.getElementById('returnBtn');
   const sortie = document.getElementById('scene-sortie');
@@ -27329,8 +27383,9 @@ function retourAccueil() {
   let position = null, geste = null, bloquerClic = false;
   let promptInstallation = null, installationEnCours = false;
   let quitterEnCours = false, dernierFocus = null, restauration = 0;
-  let minuterieSortie = null;
+  let minuterieSortie = null, accueilEnAttente = false, retourIndexEnAttente = false;
   const etat = () => history.state && history.state.sceneOuverteV1;
+  const profondeur = c => c && Number(c.profondeur) || 0;
   function autonome() {
     return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   }
@@ -27399,14 +27454,27 @@ function retourAccueil() {
       langue:langue ? langue.value : 'toutes', x:window.scrollX, y:window.scrollY,
       bouton:position ? {x:position.x,y:position.y} : null};
   }
-  function remplacer(phase, donnees) {
-    history.replaceState(Object.assign({},history.state || {},{sceneOuverteV1:{phase:phase, donnees:donnees || null}}),'');
+  function remplacer(phase, donnees, niveau, etageIndex) {
+    history.replaceState(Object.assign({},history.state || {},{sceneOuverteV1:{
+      phase:phase, donnees:donnees || null, profondeur:niveau || 0, etageIndex:etageIndex || 0
+    }}),'');
+  }
+  function empiler(phase, donnees, niveau, etageIndex) {
+    history.pushState({sceneOuverteV1:{
+      phase:phase, donnees:donnees || null, profondeur:niveau || 0, etageIndex:etageIndex || 0
+    }},'');
   }
   function memoriser() {
     const courant = etat();
-    if (courant && courant.phase === 'liste' && !quitterEnCours) {
-      try { remplacer('liste', instantane()); } catch(e) {}
-    }
+    if (!courant || quitterEnCours) return;
+    try {
+      if (courant.phase === 'liste') {
+        remplacer('liste', instantane(), profondeur(courant));
+      } else if (courant.phase === 'index' && indexArtistes.open) {
+        remplacer('index', Object.assign({},courant.donnees,{index:sceneIndexArtistes.instantane()}),
+          profondeur(courant), courant.etageIndex);
+      }
+    } catch(e) {}
   }
   function restaurer(donnees) {
     if (!donnees || donnees.mode !== mode) return;
@@ -27423,12 +27491,98 @@ function retourAccueil() {
   }
   function ouvrirListe() {
     const courant = etat();
-    if (courant && courant.phase === 'liste') return;
+    if (courant && (courant.phase === 'liste' || courant.phase === 'index')) return;
     const donnees = instantane();
     try {
       if (!courant || courant.phase !== 'base') remplacer('base', null);
-      history.pushState({sceneOuverteV1:{phase:'liste',donnees:donnees}},'');
+      empiler('liste', donnees, 0);
     } catch(e) { /* Ne jamais bloquer la navigation si l'historique est indisponible. */ }
+  }
+  function ouvrirIndex() {
+    ouvrirListe();
+    memoriser();
+    const courant=etat();
+    const donnees=Object.assign(instantane(),{index:{lettre:'Tous'}});
+    if (courant && courant.phase==='liste') {
+      try { empiler('index', donnees, profondeur(courant)+1, 1); } catch(e) {}
+    }
+    sceneIndexArtistes.restaurer(donnees.index);
+  }
+  function choisirLettre(lettre) {
+    const courant=etat();
+    const avant=sceneIndexArtistes.instantane();
+    if (lettre===avant.lettre) return;
+    const nouveau={lettre:lettre};
+    if (courant && courant.phase==='index') {
+      if (courant.etageIndex===2 && lettre==='Tous') {
+        retourIndex(); return;
+      }
+      const donnees=Object.assign({},courant.donnees,{index:nouveau});
+      try {
+        if (courant.etageIndex===1 && lettre!=='Tous') {
+          memoriser();
+          empiler('index', donnees, profondeur(courant)+1, 2);
+        } else {
+          remplacer('index', donnees, profondeur(courant), courant.etageIndex);
+        }
+      } catch(e) {}
+    }
+    sceneIndexArtistes.restaurer(nouveau);
+  }
+  function choisirArtiste(nom, cle) {
+    const courant=etat();
+    const index=sceneIndexArtistes.instantane(cle);
+    // Enregistrer la lettre et le défilement tant que le dialogue est visible.
+    if (courant && courant.phase==='index') {
+      try {
+        remplacer('index', Object.assign({},courant.donnees,{index:index}),
+          profondeur(courant), courant.etageIndex);
+      } catch(e) {}
+    }
+    sceneIndexArtistes.fermer();
+    rechercherArtiste(nom, true, true);
+    if (courant && courant.phase==='index') {
+      try { empiler('liste', instantane(), profondeur(courant)+1); } catch(e) {}
+    } else {
+      memoriser();
+    }
+  }
+  function reculerIndex(niveaux) {
+    if (retourIndexEnAttente) return;
+    const courant=etat();
+    if (courant && courant.phase==='index') {
+      retourIndexEnAttente=true;
+      try { history.go(-niveaux); return; } catch(e) { retourIndexEnAttente=false; }
+    }
+    sceneIndexArtistes.fermer();
+  }
+  function fermerIndex() {
+    const courant=etat();
+    reculerIndex(courant && courant.etageIndex===2 ? 2 : 1);
+  }
+  function retourIndex() {
+    reculerIndex(1);
+  }
+  function revenirAccueilHistorique() {
+    const courant=etat();
+    if (courant && courant.phase==='liste' && profondeur(courant)>0) {
+      accueilEnAttente=true;
+      try { history.go(-profondeur(courant)); return true; }
+      catch(e) { accueilEnAttente=false; }
+    }
+    return false;
+  }
+  function appliquerEtat(courant) {
+    if (!courant) return;
+    fermerFenetres(false);
+    if (courant.phase==='index' && courant.donnees && courant.donnees.mode===mode) {
+      restaurer(courant.donnees);
+      sceneIndexArtistes.restaurer(courant.donnees.index);
+    } else {
+      sceneIndexArtistes.fermer();
+      if (courant.phase==='liste') restaurer(courant.donnees);
+      else if (courant.phase==='base') afficherSortie();
+    }
   }
   function fermerFenetres(reprendreFocus) {
     if (sortie.open) sortie.close();
@@ -27561,30 +27715,44 @@ function retourAccueil() {
   document.addEventListener('pointerdown', function() { restauration++; }, {passive:true});
   window.addEventListener('pagehide', memoriser);
   window.addEventListener('popstate', function() {
+    retourIndexEnAttente=false;
     if (quitterEnCours) return;
-    if (indexArtistes.open) { indexArtistes.close(); ouvrirListe(); return; }
     const courant = etat();
-    if (courant && courant.phase === 'base') afficherSortie();
-    else if (courant && courant.phase === 'liste') { fermerFenetres(false); restaurer(courant.donnees); }
+    if (accueilEnAttente) {
+      accueilEnAttente=false;
+      if (courant && courant.phase==='liste' && profondeur(courant)===0) {
+        fermerFenetres(false); sceneIndexArtistes.fermer();
+        restauration++;
+        retourAccueil();
+        window.scrollTo({top:0,left:0,behavior:'instant'});
+        memoriser();
+        return;
+      }
+    }
+    appliquerEtat(courant);
   });
   const nav = performance.getEntriesByType('navigation')[0];
   const courant = etat();
-  if (nav && nav.type === 'back_forward' && courant && courant.phase === 'liste') {
-    restaurer(courant.donnees);
-  } else if (nav && nav.type === 'back_forward' && courant && courant.phase === 'base') {
-    afficherSortie();
-  } else if (!courant || courant.phase === 'sortie') {
+  if (courant && courant.phase === 'index' && courant.donnees && courant.donnees.mode === mode) {
+    appliquerEtat(courant);
+  } else if (courant && courant.phase === 'liste' && profondeur(courant)>0 &&
+             courant.donnees && courant.donnees.mode===mode) {
+    appliquerEtat(courant);
+  } else if (nav && nav.type === 'back_forward' && courant &&
+             (courant.phase === 'liste' || courant.phase === 'base')) {
+    appliquerEtat(courant);
+  } else if (!courant || courant.phase === 'sortie' || courant.phase === 'index') {
     try { remplacer('base', null); } catch(e) {}
   }
   window.addEventListener('pageshow', function(e) {
     if (e.persisted) {
-      annulerMinuterieSortie(); quitterEnCours = false; fermerFenetres(false);
-      const c = etat();
-      if (c && c.phase === 'liste') restaurer(c.donnees);
-      else if (c && c.phase === 'base') afficherSortie();
+      annulerMinuterieSortie(); quitterEnCours = false;
+      appliquerEtat(etat());
     }
   });
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  return {ouvrirIndex:ouvrirIndex, choisirLettre:choisirLettre, choisirArtiste:choisirArtiste,
+    fermerIndex:fermerIndex, retourIndex:retourIndex, revenirAccueilHistorique:revenirAccueilHistorique};
 })();
 
 </script>
