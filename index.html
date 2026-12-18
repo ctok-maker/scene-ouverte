@@ -863,8 +863,9 @@ tr.hidden {
 #scene-artistes-resume { margin:10px 0 6px; font-size:14px; color:#555; }
 #scene-artistes-liste { min-height:64px; overflow:auto; overscroll-behavior:contain; border-top:1px solid #ddd; }
 #scene-artistes-liste button { display:flex; align-items:center; gap:10px; width:100%; min-height:54px; text-align:left; padding:10px 8px; background:white; border:0; border-bottom:1px solid #ddd; font:18px/1.25 Arial,sans-serif; color:#003b73; }
-#scene-artistes-liste button span:first-child { flex:1; overflow-wrap:anywhere; }
-#scene-artistes-liste button span:last-child { min-width:28px; text-align:right; color:#555; font-variant-numeric:tabular-nums; }
+#scene-artistes-liste button > .scene-artiste-nom { flex:1; min-width:0; overflow-wrap:anywhere; color:#555; font-weight:normal; }
+#scene-artistes-liste .scene-artiste-patronyme { color:#003b73; font-weight:700; }
+#scene-artistes-liste button > .scene-artiste-nombre { min-width:28px; flex-shrink:0; text-align:right; color:#555; font-variant-numeric:tabular-nums; }
 #scene-artistes button:focus-visible, #scene-ouvrir-artistes:focus-visible { outline:3px solid #1555a5; outline-offset:2px; }
 @media (max-height:500px) { #scene-alphabet {grid-template-columns:repeat(9,minmax(0,1fr));} #scene-artistes {padding:8px;} }
 
@@ -5059,7 +5060,7 @@ tr.hidden {
 
       <tr
 
-        data-recherche="Chanson de Lara (La) Chanson de Film 1965 fr fr français française France"
+        data-recherche="Chanson de Lara (La) Film 1965 fr fr français française France"
 
         data-langue="fr">
 
@@ -5073,11 +5074,11 @@ tr.hidden {
 
             class="artiste-bouton"
 
-            data-artiste="Chanson de Film"
+            data-artiste="Film"
 
             onclick="rechercherArtiste(this.dataset.artiste);">
 
-            Chanson de Film
+            Film
 
           </button>
 
@@ -9919,7 +9920,7 @@ tr.hidden {
 
       <tr
 
-        data-recherche="gars de la marine Chanson de Film 1931 fr fr français française France"
+        data-recherche="gars de la marine Film 1931 fr fr français française France"
 
         data-langue="fr">
 
@@ -9933,11 +9934,11 @@ tr.hidden {
 
             class="artiste-bouton"
 
-            data-artiste="Chanson de Film"
+            data-artiste="Film"
 
             onclick="rechercherArtiste(this.dataset.artiste);">
 
-            Chanson de Film
+            Film
 
           </button>
 
@@ -24619,7 +24620,7 @@ tr.hidden {
 
       <tr
 
-        data-recherche="Un homme et une femme Chanson de Film 1966 fr fr français française France"
+        data-recherche="Un homme et une femme Film 1966 fr fr français française France"
 
         data-langue="fr">
 
@@ -24633,11 +24634,11 @@ tr.hidden {
 
             class="artiste-bouton"
 
-            data-artiste="Chanson de Film"
+            data-artiste="Film"
 
             onclick="rechercherArtiste(this.dataset.artiste);">
 
-            Chanson de Film
+            Film
 
           </button>
 
@@ -27188,6 +27189,43 @@ function classementArtisteIndex(nom) {
   const lettre=/^[a-z]/.test(tri) ? tri.charAt(0).toUpperCase() : /^[0-9]/.test(tri) ? '0–9' : 'Autres';
   return {lettre:lettre,tri:tri};
 }
+// Présentation uniquement : la clé, le classement et le filtre restent inchangés.
+function presentationArtisteIndex(a) {
+  const nom=String(a.nom || '').trim();
+  const cle=a.cle;
+  const tri=a.tri;
+  // Les groupes connus, catégories et collaborations conservent leur nom entier.
+  if (sceneAutresArtistes.has(cle) || tri===cle ||
+      ['le','la','les','the','los','las','el'].includes(cle.split(' ')[0]) ||
+      cle.includes(' et ') || cle.includes(' and ') || cle.includes(' par ') || nom.includes('&')) {
+    return {prenom:'',patronyme:nom.toLocaleUpperCase('fr-FR'),precision:''};
+  }
+  // Une indication finale entre parenthèses n'est pas un patronyme.
+  const parenthese=nom.indexOf(' (');
+  const precision=parenthese>=0 && nom.endsWith(')') ? nom.slice(parenthese+1) : '';
+  const principal=precision ? nom.slice(0,parenthese).trim() : nom;
+  const mots=principal.split(/\s+/);
+  // Réutiliser les patronymes composés explicitement connus du classement.
+  let debut=-1;
+  for (let i=0;i<mots.length;i++) {
+    if (normaliserTexte(mots.slice(i).join(' '))===tri) { debut=i; break; }
+  }
+  // Si la clé de tri ne couvre que la fin d'un nom avec trait d'union,
+  // conserver le dernier mot d'origine tout entier.
+  if (debut<0 && mots.length>1) {
+    const dernier=normaliserTexte(mots[mots.length-1]);
+    if (dernier.endsWith(' '+tri)) debut=mots.length-1;
+  }
+  // Si la séparation n'est pas reconnue, ne pas inventer de prénom.
+  if (debut<0) debut=0;
+  const prenom=mots.slice(0,debut).map(function(mot) {
+    if (mot!==mot.toLocaleUpperCase('fr-FR')) return mot;
+    return mot.toLocaleLowerCase('fr-FR').split('-').map(function(partie) {
+      return partie.charAt(0).toLocaleUpperCase('fr-FR')+partie.slice(1);
+    }).join('-');
+  }).join(' ');
+  return {prenom:prenom,patronyme:mots.slice(debut).join(' ').toLocaleUpperCase('fr-FR'),precision:precision};
+}
 function recenserArtistesIndex() {
   const langue=document.querySelector('input[name="langue"]:checked');
   const filtre=langue ? langue.value : 'toutes';
@@ -27253,8 +27291,20 @@ const sceneIndexArtistes = (function() {
     resultat.forEach(function(a) {
       const b=document.createElement('button'); b.type='button';
       b.dataset.cleArtiste=a.cle;
-      const nom=document.createElement('span'); nom.textContent=a.nom;
-      const nombre=document.createElement('span'); nombre.textContent=String(a.nombre);
+      const nom=document.createElement('span'); nom.className='scene-artiste-nom';
+      const parties=presentationArtisteIndex(a);
+      if (parties.prenom) {
+        const prenom=document.createElement('span'); prenom.textContent=parties.prenom+' ';
+        nom.appendChild(prenom);
+      }
+      const patronyme=document.createElement('span'); patronyme.className='scene-artiste-patronyme';
+      patronyme.textContent=parties.patronyme;
+      nom.appendChild(patronyme);
+      if (parties.precision) {
+        const precision=document.createElement('span'); precision.textContent=' '+parties.precision;
+        nom.appendChild(precision);
+      }
+      const nombre=document.createElement('span'); nombre.className='scene-artiste-nombre'; nombre.textContent=String(a.nombre);
       b.setAttribute('aria-label',a.nom+', '+a.nombre+' '+(a.nombre===1?'chanson':'chansons'));
       b.append(nom,nombre);
       b.addEventListener('click',function(){sceneNavigation.choisirArtiste(a.nom,a.cle);});
