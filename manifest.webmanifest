@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Scène ouverte",
-  "short_name": "Scène ouverte",
+  "name": "SongBook",
+  "short_name": "SongBook",
   "description": "Répertoire des chansons",
   "lang": "fr",
   "start_url": "/",
